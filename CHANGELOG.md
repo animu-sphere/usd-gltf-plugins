@@ -8,8 +8,12 @@ here.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-06
+
 ### Added
 
+- Package `usdGltfFileFormat` for the OpenStrata `lookdev` runtimes on Windows, Linux and macOS
+  so usdview Formations can pin the plugin.
 - Import the selected scene's `EXT_lights_image_based` light as a `DomeLight` whose latlong the
   package resolver converts on request from the first level's PNG or JPEG faces, decoding RGBD and LDR
   faces, with the light's rotation and intensity. Later levels and the irradiance coefficients are

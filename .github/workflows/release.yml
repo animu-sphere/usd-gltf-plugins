@@ -1,9 +1,9 @@
-# Hand-authored, because `ost ci generate` cannot express a release. It copies no pin: the
-# runners, runtime digests, host packages and Python version come from openstrata.ci.yaml
-# through `ost ci matrix`, so that re-pinning CI also re-pins this workflow.
+# Hand-authored, because `ost ci generate` cannot express a release. The base cells come
+# from openstrata.ci.yaml through `ost ci matrix`. Lookdev release cells inherit the runner
+# settings for each platform and select the canonical Lookdev runtime artifacts.
 #
 # Pushing a tag vX.Y.Z or vX.Y.Z-suffix builds, tests and packages the bundle on every cell
-# of the main lane, proves that the package works without the source tree, pushes the packages to
+# of the release matrix, proves that the package works without the source tree, pushes the packages to
 # GHCR, and assembles a DRAFT GitHub release that carries their pin table. Publishing the draft is
 # a human decision, after the release gate in docs/roadmap/README.md.
 #
@@ -61,7 +61,7 @@ jobs:
       - name: Validate the CI manifest
         shell: bash
         run: ost ci validate
-      - name: Resolve the cells of the main lane
+      - name: Resolve the release matrix
         id: matrix
         shell: bash
         run: |
@@ -72,9 +72,32 @@ jobs:
           if [ "$count" -ne 3 ]; then echo "::error title=release pins::expected 3 cells, found $count" ; exit 1 ; fi
           bad="$(jq -r '[.data.cells[] | select(.require_evidence != "all")] | length' cells.json)"
           if [ "$bad" -ne 0 ]; then echo "::error title=release pins::a cell does not require all evidence" ; exit 1 ; fi
-          matrix="$(jq -c '{include: [.data.cells[] | {
-            name, runs_on, platform, profile, runtime_artifact, runtime_remote, minimum_trust, host_python,
-            host_packages_apt: ((.host_packages.apt // []) | join(" "))}]}' cells.json)"
+          # Formations running usdview need a bundle for their exact Lookdev runtime.
+          # Use OpenGL on Windows and Linux, and Metal on macOS.
+          matrix="$(jq -c '
+            def lookdev($os; $artifact; $oci): . + {
+              name: ("lookdev-" + $os),
+              profile: "lookdev",
+              runtime_artifact: $artifact,
+              runtime_remote: ("oci://ghcr.io/animu-sphere/openstrata-runtime-cy2026-lookdev@" + $oci)
+            };
+            {include: [.data.cells[] | {
+              name, runs_on, platform, profile, runtime_artifact, runtime_remote, minimum_trust, host_python,
+              host_packages_apt: ((.host_packages.apt // []) | join(" "))
+            } | ., (
+              if .name == "workspace-main-windows" then lookdev("windows";
+                "sha256:b982656c07dd9147973e3c7197d9b050ee48dd1ac291988f7e6025c76c4a785b";
+                "sha256:b840ed4690aa39d4582bc03c0a09fa7bab717216635b55a4eb718482dbfb196b")
+              elif .name == "workspace-main-linux" then lookdev("linux";
+                "sha256:7b41fe89f1c4b868ac6af73bc0593a24aa3ce4952fcf4fe4d96d0ae1724f3f34";
+                "sha256:d0dfa81e6bf7bbc19b0b0a5185d4eda789bbb38546505c236311c348b001980f")
+              elif .name == "workspace-main-macos" then lookdev("macos";
+                "sha256:f727e7f75d80a596d94b15a8ae94ee641506c75a641953a353ed815a75be7521";
+                "sha256:0aa6c3b28c3f326b2a439cf1df19b9aa87c8d8d80506b61598b01840cfb6a8b9")
+              else empty end
+            )]}' cells.json)"
+          count="$(jq '.include | length' <<< "$matrix")"
+          if [ "$count" -ne 6 ]; then echo "::error title=release pins::expected 6 release cells, found $count" ; exit 1 ; fi
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build:
@@ -284,7 +307,7 @@ jobs:
             arguments=(--rows .ost-ci/artifacts.tsv)
           fi
           python3 scripts/make_package_pins.py "${arguments[@]}" --version "$VERSION" \
-            --repository "$OCI_REPOSITORY" --targets 3 --out pins
+            --repository "$OCI_REPOSITORY" --targets 6 --out pins
           cat pins/package-pins.md
       - name: Upload the pin table
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
