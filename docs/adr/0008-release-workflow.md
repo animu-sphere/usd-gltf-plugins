@@ -30,9 +30,10 @@ releases can be consumed like theirs. They are pushed before the draft exists, b
 notes carry the pins, so a push is not undone by discarding a draft. The package was created by a
 push from this repository's workflow, and it came out public and linked to the repository.
 
-**Pins are read, not copied.** The workflow takes its cells from `ost ci matrix --lane main`.
-The reference's `release.yml` has its own copy of these pins, and its comments record a tag build
-that failed because that copy went stale while pull request lanes stayed green.
+**Release runtimes.** The workflow takes the `usd` cells from `ost ci matrix --lane main`.
+It also packages `lookdev` variants for usdview Formations against pinned OpenGL runtimes
+on Windows and Linux and a pinned Metal runtime on macOS. Each target has its own archive
+digest and OCI digest in the release's `package-pins.json`.
 
 **Pre-releases keep the package's version.** The
 [roadmap](../roadmap/current.md#release-criteria) asks for a tag such as `v0.1.0-alpha.1`. The
