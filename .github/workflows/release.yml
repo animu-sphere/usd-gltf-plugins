@@ -1,6 +1,6 @@
 # Hand-authored, because `ost ci generate` cannot express a release. The base cells come
-# from openstrata.ci.yaml through `ost ci matrix`. Lookdev release cells inherit the runner
-# settings for each platform and select the canonical Lookdev runtime artifacts.
+# from openstrata.ci.yaml through `ost ci matrix`. Lookdev release cells use canonical runtime
+# artifacts. The macOS Lookdev cell uses a newer host for Metal validation.
 #
 # Pushing a tag vX.Y.Z or vX.Y.Z-suffix builds, tests and packages the bundle on every cell
 # of the release matrix, proves that the package works without the source tree, pushes the packages to
@@ -93,7 +93,7 @@ jobs:
                 "sha256:d0dfa81e6bf7bbc19b0b0a5185d4eda789bbb38546505c236311c348b001980f")
               elif .name == "workspace-main-macos" then lookdev("macos";
                 "sha256:f727e7f75d80a596d94b15a8ae94ee641506c75a641953a353ed815a75be7521";
-                "sha256:0aa6c3b28c3f326b2a439cf1df19b9aa87c8d8d80506b61598b01840cfb6a8b9")
+                "sha256:0aa6c3b28c3f326b2a439cf1df19b9aa87c8d8d80506b61598b01840cfb6a8b9") + {runs_on: ["macos-26"]}
               else empty end
             )]}' cells.json)"
           count="$(jq '.include | length' <<< "$matrix")"
